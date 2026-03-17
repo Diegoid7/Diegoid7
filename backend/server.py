@@ -820,6 +820,205 @@ async def transfer(transfer: TransferCreate, current_user: dict = Depends(get_cu
         "new_balance": sender_new_balance
     }
 
+# ==================== CONEKTA PAYMENT ENDPOINTS ====================
+
+# Conekta Configuration (set your keys in .env)
+CONEKTA_PRIVATE_KEY = os.environ.get('CONEKTA_PRIVATE_KEY', '')
+CONEKTA_PUBLIC_KEY = os.environ.get('CONEKTA_PUBLIC_KEY', '')
+
+class PaymentMethod:
+    CARD = "card"
+    OXXO = "oxxo"
+    SPEI = "spei"
+
+class PaymentRequest(BaseModel):
+    amount: float  # Amount in pesos
+    payment_method: str = PaymentMethod.CARD
+    description: Optional[str] = None
+
+class OXXOPaymentResponse(BaseModel):
+    reference: str
+    barcode_url: str
+    expires_at: str
+    amount: float
+
+class SPEIPaymentResponse(BaseModel):
+    clabe: str
+    bank: str
+    expires_at: str
+    amount: float
+
+@api_router.get("/payments/config")
+async def get_payment_config():
+    """Get public payment configuration"""
+    return {
+        "public_key": CONEKTA_PUBLIC_KEY,
+        "methods_available": ["card", "oxxo", "spei"],
+        "currency": "MXN",
+        "min_amount": 10,
+        "conekta_configured": bool(CONEKTA_PRIVATE_KEY)
+    }
+
+@api_router.post("/payments/create-order")
+async def create_payment_order(
+    request: PaymentRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """Create a payment order for wallet top-up"""
+    
+    if not CONEKTA_PRIVATE_KEY:
+        # Demo mode - simulate payment
+        return await simulate_payment(request, current_user)
+    
+    # Real Conekta integration would go here
+    # For now, use simulation
+    return await simulate_payment(request, current_user)
+
+async def simulate_payment(request: PaymentRequest, current_user: dict):
+    """Simulate payment for demo/testing"""
+    payment_id = str(uuid.uuid4())
+    
+    if request.payment_method == PaymentMethod.OXXO:
+        # Generate OXXO reference
+        reference = ''.join([str(random.randint(0, 9)) for _ in range(14)])
+        expires = datetime.utcnow() + timedelta(days=3)
+        
+        await db.pending_payments.insert_one({
+            "id": payment_id,
+            "user_id": current_user["id"],
+            "amount": request.amount,
+            "method": "oxxo",
+            "reference": reference,
+            "status": "pending",
+            "expires_at": expires,
+            "created_at": datetime.utcnow()
+        })
+        
+        return {
+            "payment_id": payment_id,
+            "method": "oxxo",
+            "reference": reference,
+            "barcode_url": f"https://barcode.example.com/{reference}",
+            "expires_at": expires.isoformat(),
+            "amount": request.amount,
+            "instructions": "Paga en cualquier OXXO con este número de referencia"
+        }
+    
+    elif request.payment_method == PaymentMethod.SPEI:
+        # Generate CLABE
+        clabe = '6461800' + ''.join([str(random.randint(0, 9)) for _ in range(11)])
+        expires = datetime.utcnow() + timedelta(hours=72)
+        
+        await db.pending_payments.insert_one({
+            "id": payment_id,
+            "user_id": current_user["id"],
+            "amount": request.amount,
+            "method": "spei",
+            "clabe": clabe,
+            "status": "pending",
+            "expires_at": expires,
+            "created_at": datetime.utcnow()
+        })
+        
+        return {
+            "payment_id": payment_id,
+            "method": "spei",
+            "clabe": clabe,
+            "bank": "STP",
+            "beneficiary": "Iovoi MX",
+            "concept": f"Recarga {current_user['id'][:8]}",
+            "expires_at": expires.isoformat(),
+            "amount": request.amount,
+            "instructions": "Realiza una transferencia SPEI a esta CLABE"
+        }
+    
+    else:
+        # Card payment - simulate instant success
+        new_balance = current_user["wallet_balance"] + request.amount
+        
+        await db.users.update_one(
+            {"id": current_user["id"]},
+            {"$set": {"wallet_balance": new_balance}}
+        )
+        
+        await db.transactions.insert_one({
+            "id": str(uuid.uuid4()),
+            "user_id": current_user["id"],
+            "type": TransactionType.DEPOSIT,
+            "amount": request.amount,
+            "balance_after": new_balance,
+            "description": f"Recarga con tarjeta",
+            "created_at": datetime.utcnow()
+        })
+        
+        return {
+            "payment_id": payment_id,
+            "method": "card",
+            "status": "completed",
+            "amount": request.amount,
+            "new_balance": new_balance,
+            "message": "Pago procesado exitosamente"
+        }
+
+@api_router.post("/payments/confirm/{payment_id}")
+async def confirm_payment(payment_id: str):
+    """Confirm a pending payment (webhook simulation)"""
+    
+    payment = await db.pending_payments.find_one({"id": payment_id})
+    if not payment:
+        raise HTTPException(status_code=404, detail="Pago no encontrado")
+    
+    if payment["status"] == "completed":
+        return {"message": "Pago ya fue procesado"}
+    
+    # Update payment status
+    await db.pending_payments.update_one(
+        {"id": payment_id},
+        {"$set": {"status": "completed"}}
+    )
+    
+    # Add to user balance
+    user = await db.users.find_one({"id": payment["user_id"]})
+    new_balance = user["wallet_balance"] + payment["amount"]
+    
+    await db.users.update_one(
+        {"id": payment["user_id"]},
+        {"$set": {"wallet_balance": new_balance}}
+    )
+    
+    # Create transaction
+    await db.transactions.insert_one({
+        "id": str(uuid.uuid4()),
+        "user_id": payment["user_id"],
+        "type": TransactionType.DEPOSIT,
+        "amount": payment["amount"],
+        "balance_after": new_balance,
+        "description": f"Recarga via {payment['method'].upper()}",
+        "created_at": datetime.utcnow()
+    })
+    
+    return {
+        "message": "Pago confirmado",
+        "new_balance": new_balance
+    }
+
+@api_router.get("/payments/pending")
+async def get_pending_payments(current_user: dict = Depends(get_current_user)):
+    """Get user's pending payments"""
+    payments = await db.pending_payments.find({
+        "user_id": current_user["id"],
+        "status": "pending"
+    }).to_list(20)
+    
+    return [{
+        "id": p["id"],
+        "amount": p["amount"],
+        "method": p["method"],
+        "reference": p.get("reference") or p.get("clabe"),
+        "expires_at": p["expires_at"].isoformat(),
+        "created_at": p["created_at"].isoformat()
+    } for p in payments]
+
 # ==================== ADMIN ENDPOINTS ====================
 
 @api_router.get("/admin/stats")

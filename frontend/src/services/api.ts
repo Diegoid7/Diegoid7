@@ -111,4 +111,15 @@ export const toggleUserActive = (id: string) => api.put(`/admin/users/${id}/togg
 // Seed
 export const seedData = () => api.post('/seed');
 
+// Payments
+export const getPaymentConfig = () => api.get('/payments/config');
+
+export const createPaymentOrder = (amount: number, payment_method: string, description?: string) =>
+  api.post('/payments/create-order', { amount, payment_method, description });
+
+export const confirmPayment = (payment_id: string) =>
+  api.post(`/payments/confirm/${payment_id}`);
+
+export const getPendingPayments = () => api.get('/payments/pending');
+
 export default api;

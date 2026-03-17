@@ -19,10 +19,11 @@ export default function WelcomeScreen() {
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       {/* Logo Section */}
       <View style={styles.logoSection}>
-        <View style={styles.logoContainer}>
-          <Ionicons name="bicycle" size={60} color="#FF6B35" />
-        </View>
-        <Text style={styles.logoText}>Iovoi</Text>
+        <Image 
+          source={require('../assets/images/iovoi-logo.jpg')} 
+          style={styles.logoImage}
+          resizeMode="contain"
+        />
         <Text style={styles.tagline}>Tu super app en Chihuahua</Text>
       </View>
 
@@ -92,20 +93,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  logoContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 30,
-    backgroundColor: '#FFF5F2',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  logoText: {
-    fontSize: 42,
-    fontWeight: '800',
-    color: '#1a1a2e',
-    letterSpacing: -1,
+  logoImage: {
+    width: 280,
+    height: 180,
+    marginBottom: 8,
   },
   tagline: {
     fontSize: 16,

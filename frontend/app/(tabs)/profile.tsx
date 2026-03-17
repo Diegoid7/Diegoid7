@@ -134,7 +134,7 @@ export default function ProfileScreen() {
           <View style={styles.walletActions}>
             <TouchableOpacity 
               style={[styles.walletButton, { backgroundColor: '#00B894' }]}
-              onPress={() => setShowDepositModal(true)}
+              onPress={() => router.push('/wallet/payment')}
             >
               <Ionicons name="add" size={20} color="#FFFFFF" />
               <Text style={styles.walletButtonText}>Recargar</Text>

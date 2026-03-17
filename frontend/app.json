@@ -4,39 +4,66 @@
     "slug": "iovoi",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "frontend",
-    "userInterfaceStyle": "automatic",
+    "icon": "./assets/images/iovoi-logo.jpg",
+    "scheme": "iovoi",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.iovoi.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Iovoi necesita tu ubicación para mostrarte restaurantes cercanos y calcular rutas de viaje",
+        "NSLocationAlwaysUsageDescription": "Iovoi usa tu ubicación para seguimiento de entregas y viajes en tiempo real",
+        "NSFaceIDUsageDescription": "Usa Face ID para acceder rápidamente a tu cuenta",
+        "NSCameraUsageDescription": "Toma fotos para tu perfil o reportar problemas"
+      }
     },
     "android": {
+      "package": "com.iovoi.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#000"
+        "foregroundImage": "./assets/images/iovoi-logo.jpg",
+        "backgroundColor": "#FFFFFF"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT",
+        "CAMERA"
+      ]
     },
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/iovoi-logo.jpg"
     },
     "plugins": [
       "expo-router",
+      "expo-location",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Usa Face ID para acceder rápidamente a Iovoi"
+        }
+      ],
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
+          "image": "./assets/images/iovoi-logo.jpg",
+          "imageWidth": 250,
           "resizeMode": "contain",
-          "backgroundColor": "#000"
+          "backgroundColor": "#FFFFFF"
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "iovoi-chihuahua"
+      }
     }
   }
 }

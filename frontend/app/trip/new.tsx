@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   View, 
   Text, 
@@ -14,17 +14,66 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../src/store/authStore';
 import * as api from '../../src/services/api';
+import * as Location from 'expo-location';
 
 export default function NewTripScreen() {
   const [pickupAddress, setPickupAddress] = useState('');
   const [destinationAddress, setDestinationAddress] = useState('');
   const [loading, setLoading] = useState(false);
+  const [gettingLocation, setGettingLocation] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState<{lat: number, lng: number} | null>(null);
   const { user, refreshUser } = useAuthStore();
   const insets = useSafeAreaInsets();
 
   // Simulated price calculation
   const estimatedPrice = pickupAddress && destinationAddress ? 45.00 : 0;
   const estimatedTime = '15-20 min';
+
+  useEffect(() => {
+    requestLocationPermission();
+  }, []);
+
+  const requestLocationPermission = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        getCurrentLocation();
+      }
+    } catch (error) {
+      console.error('Error requesting location permission:', error);
+    }
+  };
+
+  const getCurrentLocation = async () => {
+    setGettingLocation(true);
+    try {
+      const location = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      
+      setCurrentLocation({
+        lat: location.coords.latitude,
+        lng: location.coords.longitude
+      });
+
+      // Reverse geocode to get address
+      const addresses = await Location.reverseGeocodeAsync({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude
+      });
+
+      if (addresses.length > 0) {
+        const addr = addresses[0];
+        const formattedAddress = `${addr.street || ''} ${addr.streetNumber || ''}, ${addr.district || addr.subregion || ''}, ${addr.city || 'Chihuahua'}`.trim();
+        setPickupAddress(formattedAddress || 'Mi ubicación actual, Chihuahua');
+      }
+    } catch (error) {
+      console.error('Error getting location:', error);
+      Alert.alert('Error', 'No se pudo obtener tu ubicación. Por favor ingresa la dirección manualmente.');
+    } finally {
+      setGettingLocation(false);
+    }
+  };
 
   const handleRequestTrip = async () => {
     if (!pickupAddress || !destinationAddress) {
@@ -134,14 +183,19 @@ export default function NewTripScreen() {
           
           <TouchableOpacity 
             style={styles.quickItem}
-            onPress={() => setPickupAddress('Mi ubicación actual, Chihuahua')}
+            onPress={getCurrentLocation}
+            disabled={gettingLocation}
           >
             <View style={styles.quickIcon}>
-              <Ionicons name="locate" size={18} color="#00B894" />
+              {gettingLocation ? (
+                <ActivityIndicator size="small" color="#00B894" />
+              ) : (
+                <Ionicons name="locate" size={18} color="#00B894" />
+              )}
             </View>
             <View style={styles.quickInfo}>
-              <Text style={styles.quickName}>Usar mi ubicación</Text>
-              <Text style={styles.quickAddress}>GPS actual</Text>
+              <Text style={styles.quickName}>Usar mi ubicación GPS</Text>
+              <Text style={styles.quickAddress}>Detectar automáticamente</Text>
             </View>
           </TouchableOpacity>
         </View>
